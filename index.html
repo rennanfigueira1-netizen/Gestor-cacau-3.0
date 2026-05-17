@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor Cacaueiro 3.7 - Expansão de Quadras</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { background-color: #0b1315; color: #f3f4f6; }
+        .card-premium { background-color: #111c1e; border: 1px solid #1c2e32; }
+        .input-premium { background-color: #162527; border: 1px solid #23393e; color: #fff; }
+        .input-premium:focus { border-color: #10b981; outline: none; }
+        
+        .mapa-zona { transition: all 0.3s; cursor: pointer; fill-opacity: 0.75; }
+        .mapa-zona:hover { fill-opacity: 0.95; stroke-width: 1.5px; filter: drop-shadow(0px 0px 4px rgba(16, 185, 129, 0.4)); }
+        .zona-ativa { fill-opacity: 0.95; stroke: #3b82f6 !important; stroke-width: 2px !important; filter: drop-shadow(0px 0px 10px rgba(59, 130, 246, 0.6)); }
+        .elemento-interno { pointer-events: none; }
+    </style>
+</head>
+<body class="font-sans pb-16">
+
+    <!-- TELA DE LOGIN INTERNA -->
+    <div id="tela-login" class="fixed inset-0 z-[100] bg-[#0b1315] flex items-center justify-center px-4">
+        <div class="card-premium p-8 rounded-2xl shadow-2xl border border-emerald-900/50 w-full max-w-sm text-center">
+            <div id="login-icon-box" class="bg-gradient-to-br from-emerald-500 to-teal-600 w-16 h-16 rounded-2xl text-white shadow-lg shadow-emerald-900/30 flex items-center justify-center mx-auto mb-4">
+                <i id="login-icon" class="fa-solid fa-lock text-2xl"></i>
+            </div>
+            <h2 id="login-titulo" class="text-xl font-black text-white tracking-wide">GESTOR CACAUEIRO <span class="text-emerald-400">3.7</span></h2>
+            <p id="login-sub-titulo" class="text-xs text-gray-400 uppercase tracking-widest mt-1 mb-6">Módulo Consórcio Ativo</p>
+            
+            <form id="form-login" class="space-y-4 text-left" onsubmit="processarAutenticacao(event)">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Usuário</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-3 top-3.5 text-zinc-500 text-xs"></i>
+                        <input type="text" id="login-user" placeholder="Defina ou digite seu usuário" class="w-full input-premium text-sm p-2.5 pl-9 rounded-lg" required>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Senha de Acesso</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-key absolute left-3 top-3.5 text-zinc-500 text-xs"></i>
+                        <input type="password" id="login-pass" placeholder="••••••••" class="w-full input-premium text-sm p-2.5 pl-9 rounded-lg" required>
+                    </div>
+                </div>
+                <div id="erro-login" class="text-red-400 text-xs font-bold text-center hidden">
+                    <i class="fa-solid fa-circle-xmark mr-1"></i> Usuário ou senha incorretos!
+                </div>
+                <button type="submit" id="btn-login-submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold p-3 rounded-lg text-sm transition mt-2 shadow-md">
+                    Entrar no Sistema <i class="fa-solid fa-arrow-right ml-1"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL RENOMEAR QUADRA -->
+    <div id="modal-renomear" class="fixed inset-0 z-[120] bg-black/80 flex items-center justify-center px-4 hidden">
+        <div class="card-premium p-6 rounded-xl border border-zinc-700 w-full max-w-sm">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-4"><i class="fa-solid fa-pen-to-square text-amber-400 mr-2"></i>Renomear Setor / Quadra</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Nome Atual</label>
+                    <input type="text" id="renomear-atual" class="w-full input-premium text-sm p-2.5 rounded-lg opacity-50" readonly>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Novo Nome Desejado</label>
+                    <input type="text" id="renomear-novo" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="fecharModalRenomear()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-gray-300 text-xs font-bold p-2.5 rounded-lg transition">Cancelar</button>
+                    <button type="button" onclick="salvarNovoNomeQuadra()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold p-2.5 rounded-lg transition">Alterar Nome</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL ALTERAR SENHA -->
+    <div id="modal-senha" class="fixed inset-0 z-[110] bg-black/70 flex items-center justify-center px-4 hidden">
+        <div class="card-premium p-6 rounded-xl border border-zinc-700 w-full max-w-sm">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-4"><i class="fa-solid fa-user-shield text-emerald-400 mr-2"></i>Alterar Usuário e Senha</h3>
+            <form id="form-alterar-credenciais" class="space-y-4" onsubmit="salvarNovasCredenciais(event)">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Novo Usuário</label>
+                    <input type="text" id="novo-user" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Nova Senha</label>
+                    <input type="password" id="nova-pass" placeholder="Mínimo 4 caracteres" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="fecharModalSenha()" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-gray-300 text-xs font-bold p-2.5 rounded-lg transition">Cancelar</button>
+                    <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold p-2.5 rounded-lg transition">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- APLICATIVO -->
+    <div id="conteudo-app" class="hidden">
+        <header class="card-premium border-b border-emerald-900/40 sticky top-0 z-50 backdrop-blur-md bg-opacity-80">
+            <div class="max-w-5xl mx-auto px-4 py-4 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-br from-emerald-600 to-amber-600 p-2.5 rounded-xl text-white shadow-lg shadow-emerald-900/30">
+                        <i class="fa-solid fa-wheat-awn text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-black tracking-wide text-white">GESTOR CACAUEIRO <span class="text-emerald-400">3.7</span></h1>
+                        <p class="text-[10px] text-gray-400 font-medium uppercase tracking-widest">Consórcio de Alimentos e Flexibilidade de Quadras</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <button onclick="exportarBackup()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-cloud-arrow-down"></i> <span class="hidden sm:inline">Backup</span>
+                    </button>
+                    <label class="bg-zinc-800 hover:bg-zinc-700 text-gray-300 text-xs font-bold px-3 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> <span class="hidden sm:inline">Importar</span>
+                        <input type="file" id="file-backup" onchange="importarBackup(event)" class="hidden">
+                    </label>
+                    <button onclick="abrirModalSenha()" title="Configurar Acesso" class="bg-zinc-800 hover:bg-zinc-700 text-gray-300 text-xs font-bold px-3 py-2 rounded-lg transition">
+                        <i class="fa-solid fa-user-gear"></i>
+                    </button>
+                    <button onclick="deslogarApp()" title="Sair" class="bg-red-950 hover:bg-red-900 text-red-400 border border-red-900/50 text-xs font-bold px-3 py-2 rounded-lg transition">
+                        <i class="fa-solid fa-power-off"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="max-w-5xl mx-auto px-4 mt-6 space-y-6">
+
+            <!-- FILTRO GLOBAL -->
+            <div class="bg-gradient-to-r from-slate-900 to-teal-950 p-4 rounded-xl border border-zinc-800 flex flex-col sm:flex-row justify-between items-center gap-4 shadow-xl">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-filter text-emerald-400 text-lg"></i>
+                    <div>
+                        <h3 class="font-bold text-white text-sm">Filtro de Localização Integrado</h3>
+                        <p class="text-xs text-gray-400">Tabelas e gráficos adaptam-se ao escopo selecionado.</p>
+                    </div>
+                </div>
+                <select id="filtro-global-quadra" onchange="renderizarTudo()" class="w-full sm:w-64 bg-zinc-900 border border-zinc-700 text-emerald-400 font-bold p-2.5 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    <option value="TODAS">Ver Propriedade Inteira</option>
+                </select>
+            </div>
+
+            <!-- DASHBOARD DE SÍNTESE -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div class="card-premium p-4 rounded-xl">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Faturamento Total</p>
+                    <p class="text-lg sm:text-xl font-black text-emerald-400 mt-1" id="dash-entradas">R$ 0,00</p>
+                </div>
+                <div class="card-premium p-4 rounded-xl">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Custos Operacionais</p>
+                    <p class="text-lg sm:text-xl font-black text-red-400 mt-1" id="dash-saidas">R$ 0,00</p>
+                </div>
+                <div class="card-premium p-4 rounded-xl">
+                    <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Saldo Operacional</p>
+                    <p class="text-lg sm:text-xl font-black text-white mt-1" id="dash-saldo">R$ 0,00</p>
+                </div>
+                <div class="card-premium p-4 rounded-xl border-l-4 border-l-blue-500">
+                    <p class="text-[10px] text-blue-400 font-bold uppercase tracking-wider">Produtividade Média Cacau</p>
+                    <p class="text-lg sm:text-xl font-black text-white mt-1" id="dash-produtividade">0.0 sc/ha</p>
+                </div>
+            </div>
+
+            <!-- GRÁFICOS DE PRODUÇÃO MULTI-CULTURAS -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div class="card-premium p-5 rounded-xl shadow-lg">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie text-emerald-400"></i> Distribuição por Cultura (Consórcios Ativos)
+                    </h3>
+                    <div class="relative w-full h-64 flex justify-center items-center">
+                        <canvas id="chartCultura"></canvas>
+                    </div>
+                </div>
+                
+                <div class="card-premium p-5 rounded-xl shadow-lg">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-bar text-blue-400"></i> Desempenho de Cacau por Quadra (sc/ha)
+                    </h3>
+                    <div class="relative w-full h-64">
+                        <canvas id="chartProdutividade"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- MAPA HORIZONTAL EDITÁVEL -->
+            <section id="mapa-propriedade" class="card-premium rounded-xl p-5 shadow-lg">
+                <div class="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm font-bold uppercase tracking-wider text-amber-400 flex items-center gap-2">
+                            <i class="fa-solid fa-map-location-dot"></i> Planta Topográfica Editável (50m x 1300m)
+                        </h2>
+                        <p class="text-[11px] text-zinc-400 mt-0.5">🗺️ Clique em uma quadra para filtrar. Use o botão ao lado para renomear qualquer lote livremente.</p>
+                    </div>
+                    <button onclick="abrirPainelRenomearRapido()" class="bg-amber-600/20 hover:bg-amber-600/40 text-amber-400 border border-amber-500/30 font-bold text-xs px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-gear"></i> Renomear Quadras do Mapa
+                    </button>
+                </div>
+                
+                <div class="bg-[#090f10] p-4 rounded-xl border border-zinc-800/60 overflow-x-auto">
+                    <div class="min-w-[1400px] py-2">
+                        <svg id="fazenda-svg" viewBox="0 0 1380 120" class="w-full h-auto rounded-lg bg-[#0e1618]">
+                            <!-- ESCALA MÉTRICA -->
+                            <g fill="#4b5563" font-size="8" font-family="monospace">
+                                <text x="10" y="10">ENTRADA (0m)</text>
+                                <text x="280" y="10">260m</text>
+                                <text x="560" y="10">520m</text>
+                                <text x="840" y="10">780m</text>
+                                <text x="1120" y="10">1040m</text>
+                                <text x="1310" y="10">FUNDO (1300m)</text>
+                            </g>
+                            
+                            <!-- ESTRADA LATERAL -->
+                            <rect x="0" y="100" width="1380" height="12" fill="#524233" stroke="#3d3024" stroke-width="0.5"/>
+                            <line x1="0" y1="106" x2="1380" y2="106" stroke="#dbbca2" stroke-width="0.7" stroke-dasharray="6,4"/>
+                            <text x="15" y="110" fill="#fcd34d" font-size="7" font-weight="bold">ESTRADA MARGINAL PRINCIPAL</text>
+
+                            <g id="svg-dinamico-grupo"></g>
+                        </svg>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CADASTROS E TRATOS -->
+            <section id="quadras-section" class="card-premium rounded-xl p-5 shadow-lg">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-folder-tree"></i> Engenharia Agronômica e Ficha das Quadras
+                </h2>
+                
+                <div class="flex flex-wrap bg-[#0c1416] p-1 rounded-lg border border-zinc-800 gap-1 mb-5 text-xs font-bold">
+                    <button onclick="alternarAba('cacau')" id="btn-tab-cacau" class="flex-1 py-2 px-3 rounded-md bg-emerald-600 text-white transition">Configurações Base</button>
+                    <button onclick="alternarAba('associadas')" id="btn-tab-associadas" class="flex-1 py-2 px-3 rounded-md text-gray-400 hover:text-white transition">Consórcios / Culturas</button>
+                    <button onclick="alternarAba('tratos')" id="btn-tab-tratos" class="flex-1 py-2 px-3 rounded-md text-gray-400 hover:text-white transition">Histórico de Tratos</button>
+                </div>
+
+                <!-- Forms -->
+                <form id="form-cacau" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Selecionar Alvo do Mapa</label>
+                        <select id="c-nome" class="w-full input-premium text-sm p-2.5 rounded-lg font-bold"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Área do Lote (Hectares - Ha)</label>
+                        <input type="number" step="0.01" id="c-hectares" placeholder="Ex: 1.30" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Modelo de Production</label>
+                        <select id="c-tipo" class="w-full input-premium text-sm p-2.5 rounded-lg">
+                            <option value="Orgânico">Orgânico Certificado</option>
+                            <option value="Convencional">Convencional Controlado</option>
+                            <option value="Livre">Área de Manejo Livre</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Data do Plantio Principal</label>
+                        <input type="date" id="c-plantio" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Data de Enxertia / Clonagem</label>
+                        <input type="date" id="c-clonagem" class="w-full input-premium text-sm p-2.5 rounded-lg">
+                    </div>
+                    <button type="submit" class="sm:col-span-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold p-2.5 rounded-lg text-sm transition">Atualizar Ficha Técnico</button>
+                </form>
+
+                <form id="form-associadas" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6 hidden">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Vincular à Quadra</label>
+                        <select id="a-quadra" class="w-full input-premium text-sm p-2.5 rounded-lg" required></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Cultura Específica</label>
+                        <select id="a-cultura" class="w-full input-premium text-sm p-2.5 rounded-lg">
+                            <option value="Cacau Amelonado">🍫 Cacau Amelonado</option>
+                            <option value="Cacau CCN-51">🍫 Cacau CCN-51</option>
+                            <option value="Cacau PS-1319">🍫 Cacau PS-1319</option>
+                            <option value="Açaí BRS Pará">🟣 Açaí BRS Pará</option>
+                            <option value="Banana">🍌 Banana (Consórcio)</option>
+                            <option value="Milho">🌽 Milho (Consórcio)</option>
+                            <option value="Macaxeira">🌱 Macaxeira / Mandioca</option>
+                            <option value="Piscicultura">🐟 Tanque de Peixe / Manejo</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Data de Introdução</label>
+                        <input type="date" id="a-plantio" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Observações</label>
+                        <input type="text" id="a-detalhe" placeholder="Ex: Sombreador e renda extra" class="w-full input-premium text-sm p-2.5 rounded-lg">
+                    </div>
+                    <button type="submit" class="sm:col-span-2 bg-teal-600 hover:bg-teal-500 text-white font-bold p-2.5 rounded-lg text-sm transition">Adicionar Registro de Cultura</button>
+                </form>
+
+                <form id="form-tratos" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 hidden">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Selecione o Lote</label>
+                        <select id="t-quadra" class="w-full input-premium text-sm p-2.5 rounded-lg" required></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Ação Executada</label>
+                        <select id="t-atividade" class="w-full input-premium text-sm p-2.5 rounded-lg">
+                            <option value="Poda de Limpeza">Poda de Limpeza</option>
+                            <option value="Poda de Condução">Poda de Condução</option>
+                            <option value="Roçagem da Quadra">Roçagem da Quadra</option>
+                            <option value="Adubação / Nutrição">Adubação / Nutrição</option>
+                            <option value="Tratos do Milho/Banana">Desbaste e Tratos Consórcio</option>
+                            <option value="Colheita Macaxeira">Colheita/Trato Macaxeira</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Data Execução</label>
+                        <input type="date" id="t-data" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <button type="submit" class="sm:col-span-3 bg-cyan-700 hover:bg-cyan-600 text-white font-bold p-2.5 rounded-lg text-sm transition">Registrar Trato Cultural</button>
+                </form>
+
+                <!-- Tabela -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-zinc-800 text-gray-400 uppercase">
+                                <th class="p-3 font-bold">Identificador</th>
+                                <th class="p-3 font-bold">Área Est.</th>
+                                <th class="p-3 font-bold">Regime</th>
+                                <th class="p-3 font-bold">Produtividade Cacau</th>
+                                <th class="p-3 font-bold">Culturas / Tratos</th>
+                                <th class="p-3 text-center">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-quadras" class="divide-y divide-zinc-900"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- NOVO INPUT DE PRODUÇÃO EXPANDIDO -->
+            <section id="modulo-producao" class="card-premium rounded-xl p-5 shadow-lg">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-basket-shopping"></i> Lançamento de Produção e Vendas
+                </h2>
+                <form id="form-producao" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Origem da Colheita</label>
+                        <select id="prod-quadra" class="w-full input-premium text-sm p-2.5 rounded-lg" required></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Item Colhido</label>
+                        <select id="prod-cultura" onchange="atualizarUnidadesMedida()" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                            <option value="Cacau">🍫 Cacau (Amêndoas Secas)</option>
+                            <option value="Açaí">🟣 Açaí</option>
+                            <option value="Banana">🍌 Banana</option>
+                            <option value="Milho">🌽 Milho</option>
+                            <option value="Macaxeira">🌱 Macaxeira / Mandioca</option>
+                            <option value="Peixe">🐟 Peixe (Piscicultura)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Unidade</label>
+                        <select id="prod-unidade" class="w-full input-premium text-sm p-2.5 rounded-lg"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Volume Colhido</label>
+                        <input type="number" step="0.1" id="prod-qtd" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Faturamento Bruto (R$)</label>
+                        <input type="number" step="0.01" id="prod-venda" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Data Evento</label>
+                        <input type="date" id="prod-data" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <button type="submit" class="sm:col-span-3 bg-blue-600 hover:bg-blue-500 text-white font-bold p-2.5 rounded-lg text-sm transition">Confirmar Faturamento</button>
+                </form>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-zinc-800 text-gray-400 uppercase">
+                                <th class="p-3">Data</th>
+                                <th class="p-3">Lote</th>
+                                <th class="p-3">Item</th>
+                                <th class="p-3">Volume</th>
+                                <th class="p-3 text-right">Receita</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-producao" class="divide-y divide-zinc-900"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- LIVRO DE CAIXA -->
+            <section id="financeiro" class="card-premium rounded-xl p-5 shadow-lg">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-emerald-400 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-coins"></i> Livro de Caixa Integrado (Saídas)
+                </h2>
+                <form id="form-financeiro" class="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Vínculo Contábil</label>
+                        <select id="fin-quadra" class="w-full input-premium text-sm p-2.5 rounded-lg"></select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Histórico da Despesa</label>
+                        <input type="text" id="fin-desc" placeholder="Ex: Fertilizantes ou insumos do consórcio" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-400 uppercase mb-1">Valor do Gasto (R$)</label>
+                        <input type="number" step="0.01" id="fin-valor" class="w-full input-premium text-sm p-2.5 rounded-lg" required>
+                    </div>
+                    <button type="submit" class="sm:col-span-4 bg-zinc-700 hover:bg-zinc-600 text-white font-bold p-2.5 rounded-lg text-sm transition">Gravar Despesa</button>
+                </form>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-zinc-800 text-gray-400 uppercase">
+                                <th class="p-3">Centro de Custo</th>
+                                <th class="p-3">Descrição</th>
+                                <th class="p-3 text-right">Valor Extrato</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lista-financeiro" class="divide-y divide-zinc-900"></tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        let chartInstanceCultura = null;
+        let chartInstanceProdutividade = null;
+
+        let dados = JSON.parse(localStorage.getItem('dados_cacau_escala_v27')) || {
+            quadras: [], 
+            financeiro: [], 
+            producao: [],
+            elementosMapa: [
+                { id: "q1", nome: "Quadra 1 - Cacau", tipo: "lavoura", x: 10, y: 22, w: 260, h: 72, sub: "cacau_p" },
+                { id: "q2", nome: "Quadra 2 - Sede & Barcaça", tipo: "estrutura", x: 282, y: 22, w: 100, h: 72, sub: "infra_p" },
+                { id: "q3", nome: "Quadra 3 - Cacau", tipo: "lavoura", x: 394, y: 22, w: 260, h: 72, sub: "cacau_p" },
+                { id: "q4", nome: "Quadra 4 - Cacau Menor & Açaí", tipo: "misto", x: 666, y: 22, w: 320, h: 72, sub: "piscicultura_p" },
+                { id: "q5", nome: "Quadra 5 - Zona Livre", tipo: "livre", x: 998, y: 22, w: 180, h: 72, sub: "livre_p" },
+                { id: "q6", nome: "Quadra 6 - Zona Livre", tipo: "livre", x: 1190, y: 22, w: 180, h: 72, sub: "livre_p" }
+            ]
+        };
+
+        if (dados.elementosMapa && dados.elementosMapa.length < 6) {
+            dados.elementosMapa = [
+                { id: "q1", nome: "Quadra 1 - Cacau", tipo: "lavoura", x: 10, y: 22, w: 260, h: 72, sub: "cacau_p" },
+                { id: "q2", nome: "Quadra 2 - Sede & Barcaça", tipo: "estrutura", x: 282, y: 22, w: 100, h: 72, sub: "infra_p" },
+                { id: "q3", nome: "Quadra 3 - Cacau", tipo: "lavoura", x: 394, y: 22, w: 260, h: 72, sub: "cacau_p" },
+                { id: "q4", nome: "Quadra 4 - Cacau Menor & Açaí", tipo: "misto", x: 666, y: 22, w: 320, h: 72, sub: "piscicultura_p" },
+                { id: "q5", nome: "Quadra 5 - Zona Livre", tipo: "livre", x: 998, y: 22, w: 180, h: 72, sub: "livre_p" },
+                { id: "q6", nome: "Quadra 6 - Zona Livre", tipo: "livre", x: 1190, y: 22, w: 180, h: 72, sub: "livre_p" }
+            ];
+            localStorage.setItem('dados_cacau_escala_v27', JSON.stringify(dados));
+        }
+
+        const CleanCulturaNames = { "Cacau": "Cacau", "Açaí": "Açaí", "Peixe": "Peixe", "Banana": "Banana", "Milho": "Milho", "Macaxeira": "Macaxeira" };
+        const unidadesPorCultura = {
+            Cacau: ["Saca (60kg)", "kg"],
+            Açaí: ["Lata (14kg)", "kg"],
+            Banana: ["Cacho", "kg", "Dúzia"],
+            Milho: ["Saco (50kg)", "Espigas (Cento)", "kg"],
+            Macaxeira: ["kg", "Saco (50kg)"],
+            Peixe: ["kg"]
+        };
+
+        function obterUsuarioRegistrado() { return localStorage.getItem('gestor_cacau_user'); }
+        function obterSenhaRegistrada() { return localStorage.getItem('gestor_cacau_pass'); }
+
+        function ajustarVisualTelaLogin() {
+            const userCadastrado = obterUsuarioRegistrado();
+            const icon = document.getElementById('login-icon');
+            const iconBox = document.getElementById('login-icon-box');
+            const titulo = document.getElementById('login-titulo');
+            const sub = document.getElementById('login-sub-titulo');
+            const btn = document.getElementById('btn-login-submit');
+
+            if (!userCadastrado) {
+                iconBox.className = "bg-gradient-to-br from-blue-500 to-indigo-600 w-16 h-16 rounded-2xl text-white flex items-center justify-center mx-auto mb-4";
+                icon.className = "fa-solid fa-user-plus text-2xl";
+                titulo.innerHTML = "UPGRADE CONSÓRCIO 3.7";
+                sub.innerText = "Defina as credenciais locais de acesso";
+                btn.innerHTML = 'Habilitar Recursos Customizados <i class="fa-solid fa-user-check ml-1"></i>';
+            } else {
+                iconBox.className = "bg-gradient-to-br from-emerald-500 to-blue-600 w-16 h-16 rounded-2xl text-white flex items-center justify-center mx-auto mb-4";
+                icon.className = "fa-solid fa-lock text-2xl";
+                titulo.innerHTML = 'GESTOR CACAUEIRO <span class="text-blue-400">3.7</span>';
+                sub.innerText = "Módulo Consórcio Universal Ativo";
+                btn.innerHTML = 'Entrar no Sistema <i class="fa-solid fa-arrow-right ml-1"></i>';
+            }
+        }
+
+        function processarAutenticacao(e) {
+            e.preventDefault();
+            const userIn = document.getElementById('login-user').value.trim();
+            const passIn = document.getElementById('login-pass').value;
+            const erroBox = document.getElementById('erro-login');
+            const userCadastrado = obterUsuarioRegistrado();
+
+            if (!userCadastrado) {
+                localStorage.setItem('gestor_cacau_user', userIn);
+                localStorage.setItem('gestor_cacau_pass', passIn);
+                sessionStorage.setItem('logado_gestor_cacau', 'true');
+                verificarSessao();
+            } else {
+                if(userIn === userCadastrado && passIn === obterSenhaRegistrada()) {
+                    sessionStorage.setItem('logado_gestor_cacau', 'true');
+                    erroBox.className = "hidden";
+                    verificarSessao();
+                } else {
+                    erroBox.classList.remove('hidden');
+                }
+            }
+        }
+
+        function verificarSessao() {
+            ajustarVisualTelaLogin();
+            if(sessionStorage.getItem('logado_gestor_cacau') === 'true') {
+                document.getElementById('tela-login').classList.add('hidden');
+                document.getElementById('conteudo-app').classList.remove('hidden');
+                montarMapaCanvas();
+                renderizarTudo();
+            } else {
+                document.getElementById('tela-login').classList.remove('hidden');
+                document.getElementById('conteudo-app').classList.add('hidden');
+            }
+        }
+
+        function deslogarApp() {
+            sessionStorage.removeItem('logado_gestor_cacau');
+            verificarSessao();
+        }
+
+        function abrirModalSenha() {
+            document.getElementById('novo-user').value = obterUsuarioRegistrado() || '';
+            document.getElementById('nova-pass').value = '';
+            document.getElementById('modal-senha').classList.remove('hidden');
+        }
+        function fecharModalSenha() { document.getElementById('modal-senha').classList.add('hidden'); }
+
+        function salvarNovasCredenciais(e) {
+            e.preventDefault();
+            localStorage.setItem('gestor_cacau_user', document.getElementById('novo-user').value.trim());
+            localStorage.setItem('gestor_cacau_pass', document.getElementById('nova-pass').value);
+            alert("Credenciais alteradas!");
+            fecharModalSenha();
+        }
+
+        let idQuadraSendoRenomeada = null;
+        function abrirPainelRenomearRapido() {
+            const alvo = document.getElementById('c-nome').value;
+            const itemMapa = dados.elementosMapa.find(e => e.nome === alvo);
+            if(itemMapa) {
+                idQuadraSendoRenomeada = itemMapa.id;
+                document.getElementById('renomear-atual').value = itemMapa.nome;
+                document.getElementById('renomear-novo').value = itemMapa.nome;
+                document.getElementById('modal-renomear').classList.remove('hidden');
+            } else {
+                alert("Selecione uma quadra válida no formulário abaixo primeiro.");
+            }
+        }
+
+        function fecharModalRenomear() {
+            document.getElementById('modal-renomear').classList.add('hidden');
+            idQuadraSendoRenomeada = null;
+        }
+
+        function salvarNovoNomeQuadra() {
+            const novoNome = document.getElementById('renomear-novo').value.trim();
+            if(!novoNome) return;
+
+            const itemMapa = dados.elementosMapa.find(e => e.id === idQuadraSendoRenomeada);
+            if(itemMapa) {
+                const nomeAntigo = itemMapa.nome;
+                itemMapa.nome = novoNome;
+
+                dados.quadras.forEach(q => { if(q.nome === nomeAntigo) q.nome = novoNome; });
+                dados.producao.forEach(p => { if(p.quadra === nomeAntigo) p.quadra = novoNome; });
+                dados.financeiro.forEach(f => { if(f.vinc_quadra === nomeAntigo) f.vinc_quadra = novoNome; });
+
+                fecharModalRenomear();
+                salvarNoStorage();
+            }
+        }
+
+        function salvarNoStorage() { 
+            localStorage.setItem('dados_cacau_escala_v27', JSON.stringify(dados)); 
+            renderizarTudo(); 
+        }
+        
+        function formatarData(ds) { if(!ds) return ""; const p = ds.split('-'); return `${p[2]}/${p[1]}/${p[0]}`; }
+
+        function atualizarUnidadesMedida() {
+            const rc = document.getElementById('prod-cultura').value;
+            const cultura = CleanCulturaNames[rc] || rc;
+            const su = document.getElementById('prod-unidade');
+            su.innerHTML = '';
+            if(unidadesPorCultura[cultura]){
+                unidadesPorCultura[cultura].forEach(u => su.innerHTML += `<option value="${u}">${u}</option>`);
+            }
+        }
+
+        function alternarAba(aba) {
+            document.getElementById('form-cacau').classList.add('hidden');
+            document.getElementById('form-associadas').classList.add('hidden');
+            document.getElementById('form-tratos').classList.add('hidden');
+            if (aba === 'cacau') document.getElementById('form-cacau').classList.remove('hidden');
+            else if(aba === 'associadas') document.getElementById('form-associadas').classList.remove('hidden');
+            else document.getElementById('form-tratos').classList.remove('hidden');
+        }
+
+        function converterParaSacas60kg(qtd, unidade) {
+            const v = parseFloat(qtd);
+            if(unidade && unidade.includes("Saca")) return v;
+            if(unidade && unidade.includes("kg")) return v / 60;
+            return 0;
+        }
+
+        function selecionarElementoPeloMapa(nome) {
+            document.getElementById('filtro-global-quadra').value = nome;
+            renderizarTudo();
+        }
+
+        function montarMapaCanvas() {
+            const grupoDinamico = document.getElementById('svg-dinamico-grupo');
+            grupoDinamico.innerHTML = "";
+            const filtroFiltro = document.getElementById('filtro-global-quadra').value || 'TODAS';
+
+            const estradasInter = [272, 384, 656, 988, 1180];
+            estradasInter.forEach(posX => {
+                const rEstrada = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                rEstrada.setAttribute("x", posX); rEstrada.setAttribute("y", 22);
+                rEstrada.setAttribute("width", "10"); rEstrada.setAttribute("height", "78");
+                rEstrada.setAttribute("fill", "#423529"); rEstrada.setAttribute("stroke", "#2b2118");
+                rEstrada.setAttribute("stroke-width", "0.5");
+                grupoDinamico.appendChild(rEstrada);
+            });
+
+            dados.elementosMapa.forEach(elem => {
+                let corPreenchimento = "#142224"; let corBorda = "#223b3f";
+                
+                if (elem.tipo === "lavoura") { corPreenchimento = "#062416"; corBorda = "#10b981"; }
+                else if (elem.tipo === "estrutura") { corPreenchimento = "#241711"; corBorda = "#b45309"; }
+                else if (elem.tipo === "misto") { corPreenchimento = "#05211f"; corBorda = "#14b8a6"; }
+                else if (elem.tipo === "livre") { corPreenchimento = "#121811"; corBorda = "#fbbf24"; }
+
+                const classeDinamica = (filtroFiltro === elem.nome) ? "mapa-zona zona-ativa" : "mapa-zona";
+                const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+
+                const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                rect.setAttribute("x", elem.x); rect.setAttribute("y", elem.y);
+                rect.setAttribute("width", elem.w); rect.setAttribute("height", elem.h);
+                rect.setAttribute("fill", corPreenchimento); rect.setAttribute("stroke", corBorda);
+                rect.setAttribute("stroke-width", "1.5"); rect.setAttribute("rx", "4");
+                rect.setAttribute("class", classeDinamica);
+
+                rect.addEventListener('click', () => selecionarElementoPeloMapa(elem.nome));
+                g.appendChild(rect);
+
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute("x", elem.x + 6); text.setAttribute("y", elem.y + 15);
+                text.setAttribute("fill", "#ffffff"); text.setAttribute("font-size", "7.5");
+                text.setAttribute("font-weight", "bold"); text.setAttribute("class", "elemento-interno uppercase");
+                
+                let txtExibir = elem.nome;
+                if(elem.w < 110 && txtExibir.length > 10) txtExibir = txtExibir.substring(0,9) + ".";
+                text.textContent = txtExibir;
+                g.appendChild(text);
+
+                if(elem.id === "q2") {
+                    const casa = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    casa.setAttribute("x", elem.x + 10); casa.setAttribute("y", elem.y + 26);
+                    casa.setAttribute("width", "30"); casa.setAttribute("height", "20");
+                    casa.setAttribute("fill", "#92400e"); casa.setAttribute("rx", "2");
+                    g.appendChild(casa);
+                }
+                grupoDinamico.appendChild(g);
+            });
+        }
+
+        function prepararEdicaoQuadra(nomeQuadra) {
+            document.getElementById('c-nome').value = nomeQuadra;
+            let q = dados.quadras.find(quad => quad.nome === nomeQuadra);
+            if(q) {
+                document.getElementById('c-hectares').value = q.hectares || '';
+                document.getElementById('c-tipo').value = q.tipo;
+                document.getElementById('c-plantio').value = q.plantio;
+                document.getElementById('c-clonagem').value = q.clonagem || '';
+            }
+            document.getElementById('quadras-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function exportarBackup() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dados));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `backup_escala.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click(); downloadAnchor.remove();
+        }
+
+        function importarBackup(event) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const dadosImportados = JSON.parse(e.target.result);
+                    if(dadosImportados.elementosMapa) { dados = dadosImportados; salvarNoStorage(); verificarSessao(); }
+                } catch (err) { alert("Arquivo inválido."); }
+            };
+            reader.readAsText(event.target.files[0]);
+        }
+
+        // HANDLERS DOS FORMULÁRIOS
+        document.getElementById('form-cacau').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nomeSelecionado = document.getElementById('c-nome').value;
+            const novaQuadra = {
+                nome: nomeSelecionado, hectares: parseFloat(document.getElementById('c-hectares').value) || 0,
+                tipo: document.getElementById('c-tipo').value, plantio: document.getElementById('c-plantio').value,
+                clonagem: document.getElementById('c-clonagem').value, culturasAssociadas: [], tratos: []
+            };
+            const idxExistente = dados.quadras.findIndex(q => q.nome === nomeSelecionado);
+            if(idxExistente !== -1) {
+                novaQuadra.culturasAssociadas = dados.quadras[idxExistente].culturasAssociadas || [];
+                novaQuadra.tratos = dados.quadras[idxExistente].tratos || [];
+                dados.quadras[idxExistente] = novaQuadra;
+            } else { dados.quadras.push(novaQuadra); }
+            salvarNoStorage();
+        });
+
+        document.getElementById('form-associadas').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const targetQuadra = document.getElementById('a-quadra').value;
+            let idx = dados.quadras.findIndex(q => q.nome === targetQuadra);
+            if(idx === -1) { dados.quadras.push({ nome: targetQuadra, hectares: 0, tipo: 'Orgânico', plantio: '', culturasAssociadas: [], tratos: [] }); idx = dados.quadras.length - 1; }
+            dados.quadras[idx].culturasAssociadas.push({ cultura: document.getElementById('a-cultura').value, plantio: document.getElementById('a-plantio').value, detalhe: document.getElementById('a-detalhe').value });
+            this.reset(); salvarNoStorage();
+        });
+
+        document.getElementById('form-tratos').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const targetQuadra = document.getElementById('t-quadra').value;
+            let idx = dados.quadras.findIndex(q => q.nome === targetQuadra);
+            if(idx === -1) { dados.quadras.push({ nome: targetQuadra, hectares: 0, tipo: 'Orgânico', plantio: '', culturasAssociadas: [], tratos: [] }); idx = dados.quadras.length - 1; }
+            dados.quadras[idx].tratos.push({ atividade: document.getElementById('t-atividade').value, data: document.getElementById('t-data').value });
+            this.reset(); salvarNoStorage();
+        });
+
+        document.getElementById('form-producao').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const valorVenda = parseFloat(document.getElementById('prod-venda').value);
+            const quadraRef = document.getElementById('prod-quadra').value;
+            const rc = document.getElementById('prod-cultura').value;
+            dados.producao.push({ data: document.getElementById('prod-data').value, quadra: quadraRef, cultura: rc, unidade: document.getElementById('prod-unidade').value, qtd: parseFloat(document.getElementById('prod-qtd').value), faturamento: valorVenda });
+            dados.financeiro.push({ vinc_quadra: quadraRef, descricao: `Faturamento: ${rc}`, tipo: "Entrada", valor: valorVenda });
+            this.reset(); atualizarUnidadesMedida(); salvarNoStorage();
+        });
+
+        document.getElementById('form-financeiro').addEventListener('submit', function(e) {
+            e.preventDefault();
+            dados.financeiro.push({ vinc_quadra: document.getElementById('fin-quadra').value, descricao: document.getElementById('fin-desc').value, tipo: "Saída", valor: parseFloat(document.getElementById('fin-valor').value) });
+            this.reset(); salvarNoStorage();
+        });
+
+        function atualizarGraficos(resumoCulturas, labelsQuadras, dadosProdutividade) {
+            const ctxCultura = document.getElementById('chartCultura').getContext('2d');
+            const coresCultura = { 'Cacau': '#10b981', 'Açaí': '#a855f7', 'Banana': '#eab308', 'Milho': '#f59e0b', 'Macaxeira': '#84cc16', 'Peixe': '#3b82f6' };
+            
+            const labelsC = Object.keys(resumoCulturas);
+            const valoresC = Object.values(resumoCulturas);
+            const backgroundCores = labelsC.map(l => coresCultura[l] || '#6b7280');
+
+            if(chartInstanceCultura) { chartInstanceCultura.destroy(); }
+            chartInstanceCultura = new Chart(ctxCultura, {
+                type: 'doughnut',
+                data: { labels: labelsC, datasets: [{ data: valoresC, backgroundColor: backgroundCores, borderWidth: 0 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af', font: { size: 11 } } } }
+                }
+            });
+
+            const ctxProd = document.getElementById('chartProdutividade').getContext('2d');
+            if(chartInstanceProdutividade) { chartInstanceProdutividade.destroy(); }
+            chartInstanceProdutividade = new Chart(ctxProd, {
+                type: 'bar',
+                data: { labels: labelsQuadras, datasets: [{ label: 'Sacas/ha', data: dadosProdutividade, backgroundColor: '#3b82f6', borderRadius: 4 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#9ca3af', font: { size: 9 } } },
+                        y: { grid: { color: '#1f2937' }, ticks: { color: '#9ca3af' } }
+                    }
+                }
+            });
+        }
+
+        function renderizarTudo() {
+            if(sessionStorage.getItem('logado_gestor_cacau') !== 'true') return;
+            const filtroFiltro = document.getElementById('filtro-global-quadra').value || 'TODAS';
+            montarMapaCanvas();
+
+            const todosOsElementosNomes = dados.elementosMapa.map(e => e.nome);
+            const selectsLavouras = ['a-quadra', 't-quadra', 'prod-quadra', 'c-nome'];
+            selectsLavouras.forEach(id => {
+                const el = document.getElementById(id); const va = el.value; el.innerHTML = '';
+                todosOsElementosNomes.forEach(nome => el.innerHTML += `<option value="${nome}">${nome}</option>`);
+                if(todosOsElementosNomes.includes(va)) el.value = va;
+            });
+
+            document.getElementById('fin-quadra').innerHTML = '<option value="GERAL">Gasto Geral da Fazenda</option>';
+            todosOsElementosNomes.forEach(nome => document.getElementById('fin-quadra').innerHTML += `<option value="${nome}">${nome}</option>`);
+            document.getElementById('filtro-global-quadra').innerHTML = '<option value="TODAS">Ver Propriedade Inteira</option>';
+            todosOsElementosNomes.forEach(nome => document.getElementById('filtro-global-quadra').innerHTML += `<option value="${nome}">${nome}</option>`);
+            document.getElementById('filtro-global-quadra').value = filtroFiltro;
+
+            let sacasPorQuadra = {};
+            let totaisPorCultura = { 'Cacau': 0, 'Açaí': 0, 'Banana': 0, 'Milho': 0, 'Macaxeira': 0, 'Peixe': 0 };
+            
+            dados.producao.forEach(p => { 
+                const cultLimpa = CleanCulturaNames[p.cultura] || p.cultura;
+                if(filtroFiltro === 'TODAS' || p.quadra === filtroFiltro) {
+                    totaisPorCultura[cultLimpa] = (totaisPorCultura[cultLimpa] || 0) + parseFloat(p.qtd);
+                }
+                if(p.cultura && p.cultura.includes("Cacau")) {
+                    sacasPorQuadra[p.quadra] = (sacasPorQuadra[p.quadra] || 0) + converterParaSacas60kg(p.qtd, p.unidade);
+                }
+            });
+
+            const listaQuadras = document.getElementById('lista-quadras'); listaQuadras.innerHTML = '';
+            let totalHectaresVisiveis = 0; let totalSacasVisiveis = 0; let totalEntradas = 0;
+
+            let arrLabelsQuadras = []; let arrProdQuadras = [];
+
+            todosOsElementosNomes.forEach(nomeLote => {
+                let q = dados.quadras.find(quad => quad.nome === nomeLote) || { nome: nomeLote, hectares: 0, tipo: 'Mapeado', plantio: '', culturasAssociadas: [], tratos: [] };
+                
+                if (nomeLote !== "Quadra 2 - Sede & Barcaça") {
+                    if (!q.culturasAssociadas) q.culturasAssociadas = [];
+                    if (!q.culturasAssociadas.some(a => a.cultura === "Banana")) q.culturasAssociadas.push({ cultura: "Banana", plantio: "", detalhe: "Consórcio Fixo" });
+                    if (!q.culturasAssociadas.some(a => a.cultura === "Milho")) q.culturasAssociadas.push({ cultura: "Milho", plantio: "", detalhe: "Consórcio Fixo" });
+                    if (!q.culturasAssociadas.some(a => a.cultura === "Macaxeira")) q.culturasAssociadas.push({ cultura: "Macaxeira", plantio: "", detalhe: "Consórcio Fixo" });
+                }
+
+                const ha = parseFloat(q.hectares) || 0; const sacasLote = sacasPorQuadra[q.nome] || 0; const prodLote = ha > 0 ? (sacasLote / ha) : 0;
+
+                if(filtroFiltro === 'TODAS' || q.nome === filtroFiltro) { 
+                    totalHectaresVisiveis += ha; 
+                    totalSacasVisiveis += sacasLote; 
+                    arrLabelsQuadras.push(q.nome.length > 15 ? q.nome.substring(0,12)+"..." : q.nome);
+                    arrProdQuadras.push(prodLote);
+                } else { return; }
+
+                let htmlCulturas = "";
+                if(q.culturasAssociadas) q.culturasAssociadas.forEach(a => htmlCulturas += `<div class="text-[10px] text-teal-400 font-bold">✓ ${a.cultura}</div>`);
+                let htmlTratos = "";
+                if(q.tratos) q.tratos.forEach(t => htmlTratos += `<div class="text-[10px] text-cyan-500">• ${t.atividade}</div>`);
+
+                listaQuadras.innerHTML += `
+                    <tr class="align-top ${filtroFiltro === q.nome ? 'bg-zinc-900/50' : ''}">
+                        <td class="p-3 font-bold text-white">${q.nome}</td>
+                        <td class="p-3 text-zinc-300">${ha > 0 ? ha.toFixed(2) + ' ha' : '---'}</td>
+                        <td class="p-3 text-gray-400 text-[11px]">${q.tipo}</td>
+                        <td class="p-3 font-extrabold text-amber-400">${prodLote.toFixed(1)} sc/ha</td>
+                        <td class="p-3 space-y-1">${htmlCulturas}${htmlTratos}</td>
+                        <td class="p-3 text-center"><button onclick="prepararEdicaoQuadra('${q.nome}')" class="text-emerald-400"><i class="fa-solid fa-sliders"></i></button></td>
+                    </tr>`;
+            });
+
+            const listaProducao = document.getElementById('lista-producao'); listaProducao.innerHTML = '';
+            dados.producao.forEach(p => {
+                if(filtroFiltro !== 'TODAS' && p.quadra !== filtroFiltro) return;
+                totalEntradas += p.faturamento;
+                listaProducao.innerHTML += `<tr><td class="p-3 text-zinc-500">${formatarData(p.data)}</td><td class="p-3">${p.quadra}</td><td class="p-3 font-bold text-emerald-400">${p.cultura}</td><td class="p-3">${p.qtd} ${p.unidade}</td><td class="p-3 text-right font-black text-emerald-400">R$ ${p.faturamento.toFixed(2)}</td></tr>`;
+            });
+
+            const listaFinanceiro = document.getElementById('lista-financeiro'); listaFinanceiro.innerHTML = ''; let totalSaidas = 0;
+            dados.financeiro.forEach(f => {
+                if(filtroFiltro !== 'TODAS' && f.vinc_quadra !== filtroFiltro) return;
+                if(f.tipo === 'Entrada') { if(f.descricao.startsWith("Faturamento:")) return; totalEntradas += f.valor; } else { totalSaidas += f.valor; }
+                listaFinanceiro.innerHTML += `<tr><td class="p-3 text-zinc-500">${f.vinc_quadra}</td><td class="p-3">${f.descricao}</td><td class="p-3 text-right text-red-400">- R$ ${f.valor.toFixed(2)}</td></tr>`;
+            });
+
+            document.getElementById('dash-entradas').innerText = `R$ ${totalEntradas.toFixed(2)}`;
+            document.getElementById('dash-saidas').innerText = `R$ ${totalSaidas.toFixed(2)}`;
+            document.getElementById('dash-saldo').innerText = `R$ ${(totalEntradas - totalSaidas).toFixed(2)}`;
+            document.getElementById('dash-produtividade').innerText = `${totalHectaresVisiveis > 0 ? (totalSacasVisiveis / totalHectaresVisiveis).toFixed(1) : 0} sc/ha`;
+
+            atualizarGraficos(totaisPorCultura, arrLabelsQuadras, arrProdQuadras);
+        }
+
+        verificarSessao(); atualizarUnidadesMedida();
+    </script>
+</body>
+</html>
